@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>领药数据 · 前端交互展示</title>
+  <style>
+    :root{
+      --glass: rgba(255,255,255,.08);
+      --stroke: rgba(255,255,255,.22);
+      --txt: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.72);
+    }
+    html,body{height:100%; margin:0; background:#0b0b0f; color:var(--txt);}
+    body{font-family: "Songti SC","SimSun","STSong",serif; }
+    .en{font-family: "Times New Roman", Times, serif; font-style: italic;}
+    .wrap{max-width:1100px; margin:0 auto; padding:24px;}
+    h1{margin:0 0 10px; font-size:28px; letter-spacing:.3px;}
+    .sub{color:var(--muted); margin:0 0 18px; line-height:1.65;}
+    .panel{
+      border:1px solid var(--stroke);
+      background:var(--glass);
+      border-radius:18px;
+      overflow:hidden;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 18px 55px rgba(0,0,0,.35);
+    }
+    .tabs{display:flex; gap:8px; padding:12px; border-bottom:1px solid rgba(255,255,255,.14); flex-wrap:wrap;}
+    .tab{
+      cursor:pointer; user-select:none;
+      padding:10px 12px; border-radius:12px;
+      border:1px solid rgba(255,255,255,.16);
+      background:rgba(0,0,0,.18);
+      color:var(--txt);
+      font-size:13px;
+      transition:transform .15s ease, background .2s ease, border-color .2s ease;
+    }
+    .tab:hover{transform:translateY(-1px); border-color: rgba(255,255,255,.28);}
+    .tab.is-active{background:rgba(255,255,255,.12); border-color: rgba(255,255,255,.35);}
+    .stage{position:relative; padding:14px;}
+    .imgBox{
+      border-radius:14px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,.14);
+      background:rgba(0,0,0,.28);
+    }
+    img{width:100%; height:auto; display:block;}
+    .note{padding:12px 2px 0; color:var(--muted); line-height:1.65; font-size:14px;}
+    .note b{color:var(--txt)}
+    .kvs{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;}
+    .kv{padding:10px 12px; border-radius:14px; border:1px solid rgba(255,255,255,.14); background:rgba(0,0,0,.18);}
+    .kv .k{font-size:12px; color:var(--muted);}
+    .kv .v{margin-top:4px; font-size:14px;}
+    @media (max-width:800px){
+      .kvs{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>领药数据可视化 · <span class="en">front-end interactive showcase</span></h1>
+    <p class="sub">
+      这页是“可放进作品集/网页”的纯前端版本：用同一套数据口径，展示 <b>医院 / 地区 / 药品领取量</b> 的不同切片方式。
+      （不依赖 <span class="en">Shiny</span> 后端，所以可以直接在 <span class="en">GitHub Pages</span> 上正常显示。）
+    </p>
+
+    <div class="panel" id="panel">
+      <div class="tabs" id="tabs"></div>
+      <div class="stage">
+        <div class="imgBox"><img id="img" alt="chart"/></div>
+        <div class="note" id="note"></div>
+        <div class="kvs">
+          <div class="kv"><div class="k">分析逻辑</div><div class="v" id="logic"></div></div>
+          <div class="kv"><div class="k">落地用途</div><div class="v" id="use"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const charts = [
+  {
+    key: "stack",
+    title: "堆叠柱：省份×来源结构",
+    img: "./business_environment_visualization.png",
+    note: "把总量拆成结构：看哪个省份“量大”以及主要由哪些来源/类别贡献。",
+    logic: "先按省份汇总总领取量，再按药品/渠道/医院等级（示例口径）拆解，适合做结构对比。",
+    use: "用于市场团队排优先级（先打量大省份），也用于合规/供给排产（识别结构异常）。"
+  },
+  {
+    key: "grouped",
+    title: "分组柱：时间段对比",
+    img: "./business_environment_grouped_bar.png",
+    note: "同一维度下做“前后变化”：比如政策落地前后、集采前后、渠道调整前后。",
+    logic: "同一口径分两期或多期对比，突出趋势和拐点，而不是仅看绝对值。",
+    use: "用于复盘活动效果（投放/学术/渠道），也用于监测政策变化对终端领取的影响。"
+  },
+  {
+    key: "heat",
+    title: "热力图：医院×月份（或药品×地区）",
+    img: "./business_environment_heatmap.png",
+    note: "把“谁在什么时候异常”一眼看出来：热点、冷点、季节性、突增点。",
+    logic: "把两维离散变量组成矩阵，再用颜色映射强度，适合找异常与季节性。",
+    use: "用于运营预警（某院突增/突降），也能反推库存与配送压力。"
+  },
+  {
+    key: "rose",
+    title: "玫瑰图：分布与集中度",
+    img: "./business_environment_visualization_rose.png",
+    note: "看集中度：是否少数地区/医院贡献了大部分领取量（“头部效应”）。",
+    logic: "用角度/半径表达占比，强调相对贡献与集中程度。",
+    use: "用于决定“重点医院清单”、资源投放比例、以及渠道覆盖策略。"
+  }
+];
+
+const tabs = document.getElementById("tabs");
+const img = document.getElementById("img");
+const note = document.getElementById("note");
+const logic = document.getElementById("logic");
+const use = document.getElementById("use");
+
+function setActive(key){
+  const c = charts.find(x=>x.key===key) || charts[0];
+  img.src = c.img;
+  img.alt = c.title;
+  note.innerHTML = "说明：<b>"+c.note+"</b>";
+  logic.textContent = c.logic;
+  use.textContent = c.use;
+  [...tabs.querySelectorAll(".tab")].forEach(t=>{
+    t.classList.toggle("is-active", t.dataset.key===key);
+  });
+}
+
+charts.forEach((c, i)=>{
+  const t = document.createElement("div");
+  t.className="tab"+(i===0?" is-active":"");
+  t.dataset.key=c.key;
+  t.textContent=c.title;
+  t.addEventListener("click", ()=>setActive(c.key));
+  tabs.appendChild(t);
+});
+
+setActive(charts[0].key);
+</script>
+</body>
+</html>
